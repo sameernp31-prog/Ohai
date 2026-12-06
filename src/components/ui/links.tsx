@@ -4,6 +4,7 @@ import {
   IconBrandLinkedin,
   IconBrandWhatsapp,
   IconBrandX,
+  IconLink,
   IconMail,
   IconWorld,
   type Icon,
@@ -19,6 +20,7 @@ export const LINK_META: Record<LinkKey, { label: string; Icon: Icon }> = {
   github: { label: "GitHub", Icon: IconBrandGithub },
   portfolio: { label: "Portfolio", Icon: IconWorld },
   email: { label: "Email", Icon: IconMail },
+  custom: { label: "Link", Icon: IconLink },
 };
 
 /** Default icon stroke for every Tabler icon in the app. */

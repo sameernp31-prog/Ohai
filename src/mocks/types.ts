@@ -1,5 +1,6 @@
 /** Shared shapes for the mock data (spec section 10). Shaped so a real API can replace them later. */
-export type LinkKey = "linkedin" | "instagram" | "whatsapp" | "x" | "github" | "portfolio" | "email";
+export type LinkKey =
+  "linkedin" | "instagram" | "whatsapp" | "x" | "github" | "portfolio" | "email" | "custom";
 
 export type Person = {
   id: string;

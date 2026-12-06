@@ -56,3 +56,25 @@ body {
     opacity: 0;
   }
 }
+
+/* Staggered entrances that need no JavaScript (link tiles). Delay set inline per item. */
+@keyframes stagger-up {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-4));
+  }
+}
+@keyframes stagger-fade {
+  from {
+    opacity: 0;
+  }
+}
+.stagger-in {
+  animation: stagger-up var(--dur-slow) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stagger-in {
+    animation: stagger-fade var(--dur-fast) linear both;
+    animation-delay: 0s !important;
+  }
+}
