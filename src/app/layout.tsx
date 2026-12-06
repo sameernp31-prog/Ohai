@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
+import { Providers } from "@/components/Providers";
 import { APP_NAME } from "@/lib/brand";
 import { tokenValue } from "@/lib/tokens.server";
 import "@/styles/globals.css";
@@ -24,7 +25,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${spaceGrotesk.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col bg-surface font-sans text-text">{children}</body>
+      <body className="flex min-h-full flex-col bg-surface font-sans text-text">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

@@ -1,0 +1,223 @@
+"use client";
+
+import { motion, useMotionValue, useSpring } from "motion/react";
+import { useEffect, useState, type PointerEvent } from "react";
+import { cn } from "@/lib/cn";
+import { spring } from "@/lib/motion";
+import { useMotionPrefs } from "@/lib/useMotionPrefs";
+import type { LinkKey } from "@/mocks/types";
+import { Avatar } from "./Avatar";
+import { Chip } from "./Chip";
+import { ICON_STROKE, LINK_META } from "./links";
+import { QRCode } from "./QRCode";
+
+export type CardPerson = {
+  name: string;
+  role: string;
+  company?: string;
+  handle: string;
+  intents: string[];
+  links: LinkKey[];
+  avatarSrc?: string;
+};
+
+export type ConnectCardProps = {
+  person: CardPerson;
+  /** Controlled side. Leave out to let taps flip the card. */
+  side?: "front" | "back";
+  onSideChange?: (side: "front" | "back") => void;
+  /** Tilt up to ±8° following the pointer. Off under reduced motion. */
+  tilt?: boolean;
+  /** Tap to flip. Off for the public card page (tilt, no flip). */
+  interactive?: boolean;
+  tone?: "self" | "person";
+  /** Short link shown under the QR. */
+  shortLink?: string;
+  className?: string;
+};
+
+const MAX_TILT = 8;
+
+/**
+ * The connect card (spec 5.3). 342 x 520, surface-raised, radius-lg.
+ * Front: avatar, name in display, role, intent chips, link icons.
+ * Back: a 260px QR and the short link. Flips 180° on Y (reduced: crossfade).
+ * While the back shows it holds a screen wake lock so the phone doesn't dim.
+ */
+export function ConnectCard({
+  person,
+  side,
+  onSideChange,
+  tilt = true,
+  interactive = true,
+  tone = "self",
+  shortLink,
+  className,
+}: ConnectCardProps) {
+  const { allowTravel, allowDecorative, transition } = useMotionPrefs();
+  const [ownSide, setOwnSide] = useState<"front" | "back">("front");
+  const current = side ?? ownSide;
+  const link = shortLink ?? `ohai.link/${person.handle}`;
+
+  const rx = useMotionValue(0);
+  const ry = useMotionValue(0);
+  const rotateX = useSpring(rx, spring.gentle);
+  const rotateY = useSpring(ry, spring.gentle);
+  const canTilt = tilt && allowDecorative;
+
+  useWakeLock(current === "back");
+
+  const onMove = (e: PointerEvent<HTMLElement>) => {
+    if (!canTilt || e.pointerType === "touch") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    ry.set(px * 2 * MAX_TILT);
+    rx.set(-py * 2 * MAX_TILT);
+  };
+  const onLeave = () => {
+    rx.set(0);
+    ry.set(0);
+  };
+
+  const flip = () => {
+    const next = current === "front" ? "back" : "front";
+    if (side === undefined) setOwnSide(next);
+    onSideChange?.(next);
+  };
+
+  const faces = (
+    <>
+      <Face
+        hidden={current !== "front"}
+        flipped={false}
+        allowTravel={allowTravel}
+        transition={transition("gentle")}
+      >
+        <Front person={person} tone={tone} />
+      </Face>
+      <Face hidden={current !== "back"} flipped allowTravel={allowTravel} transition={transition("gentle")}>
+        <div className="flex h-full flex-col items-center justify-center gap-(--space-4)">
+          {current === "back" && (
+            <QRCode value={`https://${link}`} size={260} label={`QR code for ${link}`} />
+          )}
+          <p className="text-heading font-medium">{link}</p>
+        </div>
+      </Face>
+    </>
+  );
+
+  return (
+    <div className={cn("[perspective:1000px]", className)} onPointerMove={onMove} onPointerLeave={onLeave}>
+      <motion.div
+        style={canTilt ? { rotateX, rotateY } : undefined}
+        className="[transform-style:preserve-3d]"
+      >
+        <motion.div
+          {...(interactive
+            ? {
+                role: "button",
+                tabIndex: 0,
+                onClick: flip,
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    flip();
+                  }
+                },
+                "aria-label":
+                  current === "front"
+                    ? `${person.name}'s card. Show QR code`
+                    : `QR code for ${link}. Show card front`,
+              }
+            : { role: "group", "aria-label": `${person.name}'s card` })}
+          animate={{ rotateY: allowTravel && current === "back" ? 180 : 0 }}
+          transition={transition("gentle")}
+          className={cn(
+            "relative block h-[520px] w-[342px] max-w-full rounded-lg [transform-style:preserve-3d]",
+            interactive && "cursor-pointer",
+          )}
+          data-side={current}
+        >
+          {faces}
+        </motion.div>
+      </motion.div>
+    </div>
+  );
+}
+
+function Face({
+  children,
+  hidden,
+  flipped,
+  allowTravel,
+  transition,
+}: {
+  children: React.ReactNode;
+  hidden: boolean;
+  flipped: boolean;
+  allowTravel: boolean;
+  transition: ReturnType<ReturnType<typeof useMotionPrefs>["transition"]>;
+}) {
+  return (
+    <motion.div
+      aria-hidden={hidden}
+      className="absolute inset-0 overflow-hidden rounded-lg bg-surface-raised p-(--space-6) [backface-visibility:hidden]"
+      style={allowTravel && flipped ? { rotateY: 180 } : undefined}
+      // Reduced motion: no rotation, the faces crossfade instead.
+      animate={{ opacity: allowTravel ? 1 : hidden ? 0 : 1 }}
+      transition={transition}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function Front({ person, tone }: { person: CardPerson; tone: "self" | "person" }) {
+  return (
+    <div className="flex h-full flex-col">
+      <Avatar name={person.name} src={person.avatarSrc} size={96} tone={tone} decorative />
+      <p className="mt-(--space-6) text-display font-bold break-words">{person.name}</p>
+      <p className="mt-(--space-2) text-body text-text-muted">
+        {person.role}
+        {person.company ? ` · ${person.company}` : ""}
+      </p>
+      <div className="mt-(--space-4) flex flex-wrap gap-(--space-2)">
+        {person.intents.map((i) => (
+          <Chip key={i}>{i}</Chip>
+        ))}
+      </div>
+      <ul className="mt-auto flex gap-(--space-3) text-text-muted" aria-label="Links">
+        {person.links.map((k) => {
+          const { Icon, label } = LINK_META[k];
+          return (
+            <li key={k}>
+              <Icon size={24} stroke={ICON_STROKE} aria-hidden="true" />
+              <span className="sr-only">{label}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Keeps the screen awake while `active` (Screen Wake Lock API, where supported). */
+function useWakeLock(active: boolean) {
+  useEffect(() => {
+    if (!active || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    navigator.wakeLock
+      .request("screen")
+      .then((l) => {
+        if (cancelled) void l.release();
+        else lock = l;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      void lock?.release();
+    };
+  }, [active]);
+}

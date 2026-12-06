@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion, type Transition } from "motion/react";
+import { useReducedMotionConfig, type Transition } from "motion/react";
 import { dur, spring } from "./motion";
 
 /**
@@ -10,9 +10,12 @@ import { dur, spring } from "./motion";
  * When the user prefers reduced motion:
  * - movement is replaced with opacity fades at dur-fast
  * - particles, parallax, tilt, radar orbit, kinetic type and shake are off
+ *
+ * It follows the OS setting, and also a <MotionConfig reducedMotion="always">
+ * above it (the /dev/components page uses that to simulate the OS toggle).
  */
 export function useMotionPrefs() {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useReducedMotionConfig() ?? false;
 
   const fade: Transition = { duration: dur.fast, ease: "linear" };
 
