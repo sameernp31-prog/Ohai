@@ -44,3 +44,15 @@ body {
   outline: 2px solid var(--lime);
   outline-offset: 2px;
 }
+
+/* QRCode: spiral reveal of modules (cover chunks fade out), and the reduced-motion fade. */
+@keyframes qr-cover {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes qr-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ComponentGallery } from "@/components/dev/ComponentGallery";
 import { APP_NAME } from "@/lib/brand";
 import { readTokens } from "@/lib/tokens.server";
 
@@ -138,7 +139,7 @@ export default function DevComponentsPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="motion-heading">
+      <section aria-labelledby="motion-heading" className="mb-(--space-16)">
         <h2 id="motion-heading" className="mb-(--space-6) text-heading font-medium">
           Motion
         </h2>
@@ -156,6 +157,12 @@ export default function DevComponentsPage() {
         <p className="mt-(--space-3) text-caption text-text-muted">
           Springs (snappy, bouncy, gentle) live in <code>src/lib/motion.ts</code>.
         </p>
+      </section>
+      <section aria-labelledby="components-heading">
+        <h2 id="components-heading" className="mb-(--space-6) text-heading font-medium">
+          Components
+        </h2>
+        <ComponentGallery />
       </section>
     </main>
   );
