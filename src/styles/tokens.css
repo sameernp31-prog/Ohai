@@ -1,0 +1,44 @@
+/*
+ * ohai design tokens. Copied from the live design system
+ * (https://claude.ai/artifact/RGjF1atVQJXG6rLUukMsCh), see build spec section 2.
+ * This is the ONLY file in the codebase allowed to contain hex colour values.
+ * Motion tokens and space-1/8/10/12/16 are proposed additions (spec 2.3, 2.4).
+ */
+:root {
+  /* colour */
+  --surface: #14121F;
+  --surface-raised: #1E1B2E;
+  --line: #2A2540;
+  --text: #F4F2FF;
+  --text-muted: #A9A3C9;
+  --lime: #C6F432;
+  --on-lime: #14121F;
+  --violet: #8B7CFF;
+  --danger: #FF6B6B;
+
+  /* spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  /* motion */
+  --dur-instant: 80ms;
+  --dur-fast: 160ms;
+  --dur-base: 240ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  color-scheme: dark;
+}
