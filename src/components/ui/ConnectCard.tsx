@@ -10,6 +10,7 @@ import { Avatar } from "./Avatar";
 import { Chip } from "./Chip";
 import { ICON_STROKE, LINK_META } from "./links";
 import { QRCode } from "./QRCode";
+import { Typewriter } from "./Typewriter";
 
 export type CardPerson = {
   name: string;
@@ -33,6 +34,13 @@ export type ConnectCardProps = {
   tone?: "self" | "person";
   /** Short link shown under the QR. */
   shortLink?: string;
+  /**
+   * Also tilt with the phone's motion (device orientation). On iOS the
+   * permission prompt is asked on the first tap of the card.
+   */
+  orientationTilt?: boolean;
+  /** Build the front in: avatar drops in, name types out, chips and links pop in (onboarding step 4). */
+  intro?: boolean;
   className?: string;
 };
 
@@ -52,6 +60,8 @@ export function ConnectCard({
   interactive = true,
   tone = "self",
   shortLink,
+  orientationTilt = false,
+  intro = false,
   className,
 }: ConnectCardProps) {
   const { allowTravel, allowDecorative, transition } = useMotionPrefs();
@@ -66,6 +76,7 @@ export function ConnectCard({
   const canTilt = tilt && allowDecorative;
 
   useWakeLock(current === "back");
+  const askMotionPermission = useOrientationTilt(canTilt && orientationTilt, rx, ry);
 
   const onMove = (e: PointerEvent<HTMLElement>) => {
     if (!canTilt || e.pointerType === "touch") return;
@@ -81,6 +92,7 @@ export function ConnectCard({
   };
 
   const flip = () => {
+    askMotionPermission();
     const next = current === "front" ? "back" : "front";
     if (side === undefined) setOwnSide(next);
     onSideChange?.(next);
@@ -94,7 +106,7 @@ export function ConnectCard({
         allowTravel={allowTravel}
         transition={transition("gentle")}
       >
-        <Front person={person} tone={tone} />
+        <Front person={person} tone={tone} intro={intro && allowDecorative} />
       </Face>
       <Face hidden={current !== "back"} flipped allowTravel={allowTravel} transition={transition("gentle")}>
         <div className="flex h-full flex-col items-center justify-center gap-(--space-4)">
@@ -173,33 +185,109 @@ function Face({
   );
 }
 
-function Front({ person, tone }: { person: CardPerson; tone: "self" | "person" }) {
+function Front({ person, tone, intro }: { person: CardPerson; tone: "self" | "person"; intro: boolean }) {
+  // Onboarding step 4: the card builds itself (avatar, then name, then chips and links, 60ms apart).
+  const nameStart = 0.35;
+  const nameDone = nameStart + person.name.length * 0.04;
+  const pop = (i: number) =>
+    intro
+      ? {
+          initial: { scale: 0, opacity: 0 },
+          animate: { scale: 1, opacity: 1 },
+          transition: { ...spring.bouncy, delay: nameDone + i * 0.06 },
+        }
+      : {};
+  const roleProps = intro
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { delay: nameDone, duration: 0.24 } }
+    : {};
   return (
     <div className="flex h-full flex-col">
-      <Avatar name={person.name} src={person.avatarSrc} size={96} tone={tone} decorative />
-      <p className="mt-(--space-6) text-display font-bold break-words">{person.name}</p>
-      <p className="mt-(--space-2) text-body text-text-muted">
+      <motion.span
+        className="inline-flex"
+        {...(intro
+          ? { initial: { y: -120, opacity: 0 }, animate: { y: 0, opacity: 1 }, transition: spring.bouncy }
+          : {})}
+      >
+        <Avatar name={person.name} src={person.avatarSrc} size={96} tone={tone} decorative />
+      </motion.span>
+      <p className="mt-(--space-6) text-display font-bold break-words">
+        {intro ? <IntroName text={person.name} delay={nameStart} /> : person.name}
+      </p>
+      <motion.p className="mt-(--space-2) text-body text-text-muted" {...roleProps}>
         {person.role}
         {person.company ? ` · ${person.company}` : ""}
-      </p>
+      </motion.p>
       <div className="mt-(--space-4) flex flex-wrap gap-(--space-2)">
-        {person.intents.map((i) => (
-          <Chip key={i}>{i}</Chip>
+        {person.intents.map((i, n) => (
+          <motion.span key={i} className="inline-flex" {...pop(n)}>
+            <Chip>{i}</Chip>
+          </motion.span>
         ))}
       </div>
       <ul className="mt-auto flex gap-(--space-3) text-text-muted" aria-label="Links">
-        {person.links.map((k) => {
+        {person.links.map((k, n) => {
           const { Icon, label } = LINK_META[k];
           return (
-            <li key={k}>
+            <motion.li key={k} {...pop(person.intents.length + n)}>
               <Icon size={24} stroke={ICON_STROKE} aria-hidden="true" />
               <span className="sr-only">{label}</span>
-            </li>
+            </motion.li>
           );
         })}
       </ul>
     </div>
   );
+}
+
+/** Types the name out after `delay` seconds. Screen readers get it whole. */
+function IntroName({ text, delay }: { text: string; delay: number }) {
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setStarted(true), delay * 1000);
+    return () => clearTimeout(t);
+  }, [delay]);
+  return <Typewriter text={text} msPerChar={40} start={started} />;
+}
+
+/**
+ * Tilt from device orientation (spec 5.3, mobile). Uses the first reading as
+ * "flat", maps ±20° of phone movement to ±8° of card tilt. Returns a function
+ * to call from a tap: on iOS it asks for motion permission.
+ */
+function useOrientationTilt(
+  on: boolean,
+  rx: ReturnType<typeof useMotionValue<number>>,
+  ry: ReturnType<typeof useMotionValue<number>>,
+) {
+  const [granted, setGranted] = useState(false);
+  useEffect(() => {
+    if (!on || typeof window === "undefined" || !("DeviceOrientationEvent" in window)) return;
+    const Ctor = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    if (typeof Ctor.requestPermission === "function" && !granted) return;
+    let base: { b: number; g: number } | null = null;
+    const clamp = (v: number) => Math.max(-MAX_TILT, Math.min(MAX_TILT, v));
+    const onOrient = (e: DeviceOrientationEvent) => {
+      if (e.beta == null || e.gamma == null) return;
+      base ??= { b: e.beta, g: e.gamma };
+      ry.set(clamp(((e.gamma - base.g) / 20) * MAX_TILT));
+      rx.set(clamp((-(e.beta - base.b) / 20) * MAX_TILT));
+    };
+    window.addEventListener("deviceorientation", onOrient);
+    return () => {
+      window.removeEventListener("deviceorientation", onOrient);
+      rx.set(0);
+      ry.set(0);
+    };
+  }, [on, granted, rx, ry]);
+
+  return () => {
+    if (!on || granted || typeof window === "undefined" || !("DeviceOrientationEvent" in window)) return;
+    const Ctor = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+    if (typeof Ctor.requestPermission !== "function") return;
+    Ctor.requestPermission()
+      .then((r) => r === "granted" && setGranted(true))
+      .catch(() => {});
+  };
 }
 
 /** Keeps the screen awake while `active` (Screen Wake Lock API, where supported). */

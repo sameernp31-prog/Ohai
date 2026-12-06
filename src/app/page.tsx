@@ -1,17 +1,22 @@
-import Link from "next/link";
-import { APP_NAME } from "@/lib/brand";
+"use client";
 
-// Phase 0 placeholder. In Phase 2 this redirects to /home or /onboarding (spec 6.3).
-export default function Home() {
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Venn } from "@/components/ui";
+import { useStore } from "@/lib/store";
+
+/** "/" sends you to onboarding the first time, and home after that (spec 6.3). */
+export default function Root() {
+  const router = useRouter();
+  const hydrated = useStore((s) => s.hydrated);
+  const onboarded = useStore((s) => s.onboarded);
+  useEffect(() => {
+    if (hydrated) router.replace(onboarded ? "/home" : "/onboarding");
+  }, [hydrated, onboarded, router]);
   return (
-    <main className="flex flex-1 flex-col items-start justify-center gap-(--space-6) px-(--space-4)">
-      <h1 className="text-display font-bold">{APP_NAME}</h1>
-      <Link
-        href="/dev/components"
-        className="rounded-md bg-lime px-(--space-6) py-(--space-3) text-label font-medium text-on-lime"
-      >
-        Open tokens
-      </Link>
+    <main className="flex flex-1 items-center justify-center" aria-busy="true">
+      <Venn size={64} />
+      <span className="sr-only">Loading</span>
     </main>
   );
 }
